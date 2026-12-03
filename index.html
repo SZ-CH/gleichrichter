@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ungesteuerte Gleichrichter · BKU Automation</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef3f5; color: #172b35;
+    font: 1rem/1.55 system-ui, sans-serif; }
+  header { background: #123641; color: white; padding: 1.6rem max(1rem, calc((100% - 48rem) / 2)); }
+  header p, h1, h2 { margin: 0; }
+  h1 { font-size: clamp(1.65rem, 5vw, 2.4rem); line-height: 1.15; }
+  main { max-width: 50rem; margin: auto; padding: 1rem; }
+  section { background: white; border: 1px solid #c8d7dc; border-radius: .8rem;
+    margin: 0 0 1rem; padding: clamp(1rem, 4vw, 1.6rem); }
+  label { display: block; font-weight: 700; }
+  button, input, select { font: inherit; min-height: 44px; border-radius: .4rem; }
+  select, input { color: inherit; background: white; border: 1px solid #627983;
+    padding: .45rem .65rem; max-width: 100%; }
+  button { cursor: pointer; background: #006658; color: white; border: 1px solid #006658;
+    padding: .45rem .85rem; font-weight: 700; }
+  button.secondary { background: white; color: #00574c; }
+  :focus-visible { outline: 3px solid #874600; outline-offset: 3px; }
+  .row { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+  .given { background: #eaf5f3; border-radius: .4rem; padding: .7rem; }
+  .muted { color: #405862; }
+  #feedback { min-height: 1.55em; font-weight: 650; }
+  [data-state="correct"] { color: #00594b; }
+  [data-state="retry"] { color: #8a3609; }
+  summary { cursor: pointer; font-weight: 700; }
+  figure { margin: 1rem 0 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .legend { padding-left: 1.25rem; margin-bottom: 0; }
+  .legend li:first-child::marker { color: #536b7b; }
+  .legend li:last-child::marker { color: #006658; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <p>BKU Automation</p>
+  <h1>Ungesteuerte Gleichrichter</h1>
+</header>
+<main>
+  <section aria-labelledby="topic-label">
+    <label id="topic-label" for="topic">Thema wählen</label>
+    <select id="topic">
+      <option value="peak">Scheitelwert</option>
+      <option value="average">Spannungsmittelwert</option>
+      <option value="pulse">Pulsfrequenz</option>
+      <option value="ripple">Glättung und Restwelligkeit</option>
+    </select>
+    <p class="muted">Für alle Aufgaben gelten eine sinusförmige Eingangsspannung,
+      ideale Dioden und eine ohmsche Last.</p>
+    <noscript>Aktiviere JavaScript im Browser, um die Aufgaben zu bearbeiten.</noscript>
+  </section>
+
+  <section aria-labelledby="heading">
+    <h2 id="heading"></h2>
+    <p id="circuit" class="muted"></p>
+    <p id="given" class="given"></p>
+    <form id="exercise" autocomplete="off">
+      <label id="question" for="answer"></label>
+      <p id="rounding"></p>
+      <div class="row">
+        <input id="answer" type="text" inputmode="decimal" size="12"
+          aria-describedby="rounding" spellcheck="false">
+        <button type="submit">Prüfen</button>
+        <button class="secondary" id="next" type="button">Neue Aufgabe</button>
+      </div>
+    </form>
+    <p id="feedback" role="status" aria-atomic="true"></p>
+    <details id="solution">
+      <summary>Lösungsweg anzeigen</summary>
+      <p id="steps"></p>
+    </details>
+  </section>
+
+  <section id="smoothing" aria-labelledby="smoothing-title" hidden>
+    <h2 id="smoothing-title">Was bewirkt der Kondensator?</h2>
+    <p>Beim Brückengleichrichter liegt der Glättungskondensator parallel zur Last.
+      Er lädt sich nahe den Spannungsspitzen auf und entlädt sich dazwischen
+      über die Last. Die Restwelligkeit ΔU ist der Unterschied zwischen
+      Maximum und Minimum der geglätteten Ausgangsspannung.</p>
+    <figure>
+      <svg viewBox="0 0 400 185" role="img" aria-labelledby="graph-title graph-desc">
+        <title id="graph-title">Ausgangsspannung mit und ohne Glättung</title>
+        <desc id="graph-desc">Ohne Glättung fällt die Spannung zwischen den Spitzen
+          auf null. Mit Glättung fällt sie nur wenig ab. Dargestellt ist ein
+          eingeschwungener Verlauf. Die Restwelligkeit ist zur besseren
+          Erkennbarkeit überhöht.</desc>
+        <path d="M48 22 V146 H373 M44 28 L48 22 L52 28 M367 142 L373 146 L367 150"
+          fill="none" stroke="#172b35" stroke-width="1.5"/>
+        <g font-size="15" fill="#172b35">
+          <text x="17" y="18">u (V)</text>
+          <text x="339" y="171">t (ms)</text>
+          <text x="31" y="151">0</text>
+          <text x="50" y="171" text-anchor="middle">0</text>
+          <text x="150" y="171" text-anchor="middle">10</text>
+          <text x="250" y="171" text-anchor="middle">20</text>
+          <text x="350" y="171" text-anchor="middle">30</text>
+          <text x="159" y="56">ΔU</text>
+        </g>
+        <path d="M50 146v5 M150 146v5 M250 146v5 M350 146v5
+          M151 38v22 M147 38h8 M147 60h8"
+          fill="none" stroke="#172b35" stroke-width="1.2"/>
+        <path id="unfiltered" fill="none" stroke="#536b7b" stroke-width="2.5"
+          stroke-dasharray="6 4"/>
+        <path id="filtered" fill="none" stroke="#006658" stroke-width="3"/>
+      </svg>
+      <figcaption>
+        <ul class="legend">
+          <li>Gestrichelt: ohne Kondensator</li>
+          <li>Durchgezogen: mit Kondensator</li>
+        </ul>
+        <p class="muted">Schematischer Verlauf bei 50 Hz Eingangsfrequenz.
+          Die Restwelligkeit ist zur besseren Erkennbarkeit überhöht.</p>
+      </figcaption>
+    </figure>
+  </section>
+</main>
+<script>
+  "use strict";
+
+  const byId = id => document.getElementById(id);
+  const format = (value, digits) => value.toFixed(digits).replace(".", ",");
+  const peak = voltage => Math.SQRT2 * voltage;
+  const average = (voltage, pulses) => pulses * peak(voltage) / Math.PI;
+  const ripple = (current, frequency, capacitance) =>
+    current / (frequency * capacitance);
+
+  const topics = {
+    peak: {
+      title: "Scheitelwert berechnen", symbol: "Û", unit: "V", digits: 2,
+      hint: "Multipliziere den Effektivwert mit der Quadratwurzel aus 2.",
+      examples: [24, 12, 18, 36, 48],
+      task(voltage) {
+        return {
+          circuit: "Sinusquelle · ohne Glättungskondensator",
+          given: "Ueff = " + voltage + " V",
+          result: peak(voltage),
+          steps: "Û = √2 · Ueff = √2 · " + voltage + " V"
+        };
+      }
+    },
+    average: {
+      title: "Spannungsmittelwert berechnen", symbol: "Ud", unit: "V", digits: 2,
+      hint: "Teile den ungerundeten Scheitelwert durch π. Bei der Brücke kommt der Faktor 2 dazu.",
+      examples: [[24, 1], [24, 2], [12, 1], [18, 2], [36, 1], [48, 2]],
+      task([voltage, pulses]) {
+        const bridge = pulses === 2;
+        const factor = bridge ? "2 · " : "";
+        return {
+          circuit: (bridge ? "Brückengleichrichter (B2U)" : "Einweg-Gleichrichter (M1U)")
+            + " · ohne Glättungskondensator",
+          given: "Ueff = " + voltage + " V",
+          result: average(voltage, pulses),
+          steps: "Ud = " + factor + "Û / π = (" + factor + "√2 · "
+            + voltage + " V) / π"
+        };
+      }
+    },
+    pulse: {
+      title: "Pulsfrequenz bestimmen", symbol: "fP", unit: "Hz", digits: 0,
+      hint: "Zähle die Ausgangspulse pro Eingangsperiode und multipliziere mit der Eingangsfrequenz.",
+      examples: [1, 2],
+      task(pulses) {
+        return {
+          circuit: (pulses === 2 ? "Brückengleichrichter (B2U)" : "Einweg-Gleichrichter (M1U)")
+            + " · ohne Glättungskondensator",
+          given: "Eingangsfrequenz f = 50 Hz",
+          result: pulses * 50,
+          steps: "fP = Pulse pro Eingangsperiode · f = " + pulses + " · 50 Hz"
+        };
+      }
+    },
+    ripple: {
+      title: "Restwelligkeit berechnen", symbol: "ΔU", unit: "V", digits: 2,
+      hint: "Multipliziere zuerst die Pulsfrequenz mit der Kapazität. Teile dann den Laststrom durch dieses Produkt.",
+      examples: [[0.10, 0.002], [0.08, 0.001], [0.12, 0.003], [0.15, 0.005]],
+      task([current, capacitance]) {
+        const frequency = 100;
+        const amps = format(current, 2) + " A";
+        const farads = format(capacitance, 3) + " F";
+        return {
+          circuit: "Brückengleichrichter (B2U) · mit Glättungskondensator · Ueff = 24 V",
+          given: "IL = " + amps + ", fP = " + frequency + " Hz, C = " + farads,
+          result: ripple(current, frequency, capacitance),
+          steps: "ΔU ≈ IL / (fP · C) = " + amps + " / (" + frequency + " Hz · " + farads + ")"
+        };
+      }
+    }
+  };
+
+  const topic = byId("topic");
+  const answer = byId("answer");
+  const feedback = byId("feedback");
+  const lastExample = {};
+  let currentTopic;
+  let task;
+
+  function showTask(moveFocus = false) {
+    const key = topic.value;
+    currentTopic = topics[key];
+    const count = currentTopic.examples.length;
+    const previous = lastExample[key];
+    const index = previous === undefined ? 0
+      : (previous + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    lastExample[key] = index;
+    task = currentTopic.task(currentTopic.examples[index]);
+
+    const { title, symbol, unit, digits } = currentTopic;
+    byId("heading").textContent = title;
+    byId("circuit").textContent = task.circuit;
+    byId("given").textContent = "Gegeben: " + task.given;
+    byId("question").textContent = "Gesucht: " + symbol + " in " + unit;
+    byId("rounding").textContent = digits === 0
+      ? "Gib die Antwort als ganze Zahl in " + unit + " ein."
+      : "Runde auf " + digits + " Nachkommastellen und gib die Antwort in " + unit + " ein.";
+    byId("steps").textContent = task.steps + " ≈ " + format(task.result, digits) + " " + unit;
+    if (digits === 0) {
+      byId("steps").textContent = task.steps + " = " + format(task.result, digits) + " " + unit;
+    }
+    byId("solution").open = false;
+    byId("smoothing").hidden = key !== "ripple";
+    answer.value = "";
+    answer.removeAttribute("aria-invalid");
+    feedback.textContent = "";
+    if (moveFocus) answer.focus();
+  }
+
+  byId("exercise").addEventListener("submit", event => {
+    event.preventDefault();
+    const value = answer.value.trim();
+    if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value)) {
+      feedback.dataset.state = "retry";
+      feedback.textContent = "Gib eine Zahl ohne Einheit ein, zum Beispiel 12,5.";
+      answer.setAttribute("aria-invalid", "true");
+      answer.focus();
+      return;
+    }
+
+    const expected = Number(task.result.toFixed(currentTopic.digits));
+    const correct = Number(value.replace(",", ".")) === expected;
+    feedback.dataset.state = correct ? "correct" : "retry";
+    feedback.textContent = correct
+      ? "Richtig. " + format(expected, currentTopic.digits) + " " + currentTopic.unit
+      : "Noch nicht richtig. " + currentTopic.hint;
+    if (correct) {
+      answer.removeAttribute("aria-invalid");
+    } else {
+      answer.setAttribute("aria-invalid", "true");
+      answer.focus();
+    }
+  });
+
+  answer.addEventListener("input", () => {
+    feedback.textContent = "";
+    answer.removeAttribute("aria-invalid");
+  });
+  topic.addEventListener("change", () => showTask());
+  byId("next").addEventListener("click", () => showTask(true));
+
+  // Im eingeschwungenen Verlauf hält der Kondensator die Spannung
+  // bis zum nächsten Ladeabschnitt über der unglätteten Spannung.
+  const rawPoints = [];
+  const smoothPoints = [];
+  for (let sample = 0; sample <= 300; sample++) {
+    const x = 50 + sample;
+    const phase = (sample % 100) / 100;
+    const raw = Math.sin(Math.PI * phase);
+    const sincePeak = (phase + 0.5) % 1;
+    const discharge = Math.exp(-0.255 * sincePeak);
+    const smooth = Math.max(raw, discharge);
+    const command = sample === 0 ? "M" : "L";
+    rawPoints.push(command + x + " " + (146 - 108 * raw).toFixed(2));
+    smoothPoints.push(command + x + " " + (146 - 108 * smooth).toFixed(2));
+  }
+  byId("unfiltered").setAttribute("d", rawPoints.join(" "));
+  byId("filtered").setAttribute("d", smoothPoints.join(" "));
+  showTask();
+</script>
+</body>
+</html>
